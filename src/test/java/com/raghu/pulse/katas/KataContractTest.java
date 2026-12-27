@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
 import reactor.test.StepVerifier;
 
 /** The shared specification. Both ReferenceKatasTest and YourKatasTest run these. */
@@ -82,11 +83,21 @@ abstract class KataContractTest {
 
     @Test
     void latestOnly_dropsWhatTheSlowSubscriberMissed() {
-        // The subscriber asks for 1 item, then later for 1 more. Items 2..99 must be dropped, never buffered.
-        StepVerifier.create(katas().latestOnly(Flux.range(1, 100)), 1)
+        // Flux.range emits synchronously, so a synchronous source cannot show "the subscriber was slow":
+        // the next request arrives before the next item is produced. Drive the source by hand instead.
+        Sinks.Many<Integer> sink = Sinks.many().unicast().onBackpressureBuffer();
+        StepVerifier.create(katas().latestOnly(sink.asFlux()), 1)
+                .then(() -> sink.tryEmitNext(1))
                 .expectNext(1)
+                // the subscriber has no demand now, and the source emits 2..100: only the newest may survive
+                .then(() -> {
+                    for (int i = 2; i <= 100; i++) {
+                        sink.tryEmitNext(i);
+                    }
+                })
                 .thenRequest(1)
                 .expectNext(100)
+                .then(sink::tryEmitComplete)
                 .verifyComplete();
     }
 }
