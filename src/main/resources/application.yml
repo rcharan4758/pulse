@@ -1,0 +1,15 @@
+pulse:
+  bootstrap-servers: ${PULSE_BOOTSTRAP_SERVERS:localhost:9092}
+  topic: pulse.events
+  dlt-topic: pulse.events.dlt
+  group-id: pulse
+  partitions: 3
+  retry:
+    max-attempts: 3      # retries AFTER the first attempt
+    backoff-ms: 100
+
+logging:
+  level:
+    org.apache.kafka: WARN
+    kafka: WARN
+    com.raghu.pulse: INFO

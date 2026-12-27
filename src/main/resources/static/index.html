@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pulse pipeline</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;background:#0f1419;color:#e6edf3}
+  main{max-width:760px;margin:0 auto;padding:24px}
+  h1{font-size:20px;margin:0 0 16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .card{background:#1a222c;border-radius:10px;padding:14px}
+  .card b{display:block;font-size:26px;margin-top:4px}
+  .card span{font-size:12px;color:#8b98a5}
+  button{background:#2f81f7;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:14px;cursor:pointer;margin:12px 8px 0 0}
+  pre{background:#1a222c;border-radius:10px;padding:12px;overflow:auto;font-size:12px}
+  .bad b{color:#ff7b72}
+</style>
+</head>
+<body>
+<main>
+  <h1>Pulse &middot; live event pipeline</h1>
+  <div class="grid">
+    <div class="card"><span>Processed</span><b id="processed">0</b></div>
+    <div class="card"><span>Duplicates skipped</span><b id="duplicates">0</b></div>
+    <div class="card bad"><span>Dead-lettered</span><b id="dlt">0</b></div>
+    <div class="card"><span>Revenue</span><b id="revenue">$0.00</b></div>
+  </div>
+  <button onclick="gen(1000)">Send 1,000 events</button>
+  <button onclick="gen(20000)">Send 20,000 events</button>
+  <h3>By type</h3>
+  <pre id="types">waiting for stream...</pre>
+  <h3>Recent dead letters</h3>
+  <pre id="dlts">none</pre>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const es = new EventSource('/stats/stream');
+  es.onmessage = m => {
+    const s = JSON.parse(m.data);
+    $('processed').textContent = s.processed.toLocaleString();
+    $('duplicates').textContent = s.duplicates.toLocaleString();
+    $('dlt').textContent = s.deadLettered.toLocaleString();
+    $('revenue').textContent = '$' + (s.revenueCents / 100).toLocaleString(undefined, {minimumFractionDigits: 2});
+    $('types').textContent = JSON.stringify(s.byType, null, 2);
+    if (s.deadLettered) fetch('/dlt').then(r => r.json()).then(d => $('dlts').textContent = JSON.stringify(d.slice(0, 5), null, 2));
+  };
+  function gen(n) { fetch('/generate?count=' + n, {method: 'POST'}); }
+</script>
+</body>
+</html>
